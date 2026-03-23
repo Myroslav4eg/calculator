@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Калькулятор квартири</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+    }
+
+    .topbar {
+      max-width: 1200px;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { font-size: 1.3rem; font-weight: 700; color: #f1f5f9; }
+    .topbar p  { font-size: 0.78rem; color: #64748b; margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .rates-strip { display: flex; gap: 8px; flex-wrap: wrap; }
+    .rate-chip {
+      background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+      padding: 5px 10px; font-size: 0.75rem; color: #94a3b8;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .rate-chip span { color: #f1f5f9; font-weight: 600; }
+    .rate-chip.loading { color: #475569; }
+
+    .btn-compare {
+      padding: 9px 18px; border-radius: 10px;
+      border: 1.5px solid #334155; background: #1e293b;
+      color: #94a3b8; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all .2s; white-space: nowrap;
+    }
+    .btn-compare:hover  { border-color: #3b82f6; color: #f1f5f9; }
+    .btn-compare.active { background: #172554; border-color: #3b82f6; color: #60a5fa; }
+
+    .stage {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .stage.compare { grid-template-columns: 1fr 1fr; }
+
+    .card {
+      background: #1e293b; border-radius: 20px;
+      padding: 28px 24px; border: 1px solid #334155;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    .card-label {
+      display: block; font-size: 0.68rem; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase;
+      color: #475569; margin-bottom: 14px;
+    }
+    .card-label-b { color: #c084fc; }
+
+    .currency-bar { display: flex; gap: 6px; margin-bottom: 20px; }
+    .currency-bar button {
+      flex: 1; padding: 8px 0;
+      border: 1.5px solid #334155; border-radius: 10px;
+      background: #0f172a; color: #94a3b8;
+      font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all .2s;
+    }
+    .currency-bar button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    .currency-bar button:hover  { border-color: #3b82f6; color: #f1f5f9; }
+
+    .section-title {
+      font-size: 0.68rem; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: #3b82f6;
+      margin-bottom: 10px; margin-top: 20px;
+    }
+    .section-title:first-of-type { margin-top: 0; }
+
+    .field { margin-bottom: 12px; }
+    label  { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 5px; font-weight: 500; }
+
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .input-prefix {
+      position: absolute; left: 12px;
+      color: #475569; font-weight: 600; font-size: 0.88rem;
+      pointer-events: none; user-select: none;
+    }
+    .input-suffix {
+      position: absolute; right: 12px;
+      color: #475569; font-weight: 600; font-size: 0.88rem;
+      pointer-events: none; user-select: none;
+    }
+    input[type="number"] {
+      width: 100%; background: #0f172a;
+      border: 1.5px solid #334155; border-radius: 10px;
+      color: #f1f5f9; font-size: 0.95rem;
+      padding: 10px 12px 10px 34px;
+      outline: none; transition: border-color .2s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus { border-color: #3b82f6; }
+    input[type="number"].has-suffix { padding-right: 34px; }
+    input[type="number"].no-prefix  { padding-left: 12px; }
+
+    .price-tabs {
+      display: flex; background: #0f172a;
+      border: 1.5px solid #334155; border-radius: 10px;
+      padding: 3px; margin-bottom: 10px; gap: 3px;
+    }
+    .price-tab {
+      flex: 1; padding: 6px 0; border: none; border-radius: 7px;
+      background: transparent; color: #64748b;
+      font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .price-tab.active { background: #1e3a5f; color: #60a5fa; }
+
+    .dp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .interest-toggle {
+      background: #0f172a; border: 1.5px solid #334155;
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .toggle-label {
+      display: flex; align-items: center; gap: 10px;
+      cursor: pointer; font-size: 0.82rem; color: #94a3b8; user-select: none;
+    }
+    .toggle-switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #334155;
+      border-radius: 21px; transition: background .2s; cursor: pointer;
+    }
+    .slider::before {
+      content: ''; position: absolute;
+      width: 15px; height: 15px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; transition: transform .2s;
+    }
+    .toggle-switch input:checked + .slider { background: #3b82f6; }
+    .toggle-switch input:checked + .slider::before { transform: translateX(17px); }
+
+    .divider { border: none; border-top: 1px solid #334155; margin: 18px 0; }
+
+    .results { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+    .result-card {
+      background: #0f172a; border: 1.5px solid #334155;
+      border-radius: 12px; padding: 13px;
+    }
+    .result-card.accent   { border-color: #3b82f6; background: #172554; }
+    .result-card.positive { border-color: #22c55e; background: #052e16; }
+    .result-card.negative { border-color: #ef4444; background: #2a0000; }
+    .result-label {
+      font-size: 0.68rem; color: #64748b; font-weight: 600;
+      letter-spacing: .05em; text-transform: uppercase; margin-bottom: 5px;
+    }
+    .result-value { font-size: 1.1rem; font-weight: 700; color: #f1f5f9; }
+    .result-card.accent   .result-value { color: #60a5fa; }
+    .result-card.positive .result-value { color: #4ade80; }
+    .result-card.negative .result-value { color: #f87171; }
+    .result-sub { font-size: 0.7rem; color: #475569; margin-top: 3px; }
+    .results .full { grid-column: 1 / -1; }
+
+    .diff-badge {
+      display: inline-block; font-size: 0.65rem; font-weight: 700;
+      padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: middle;
+    }
+    .diff-badge.better { background: #052e16; color: #4ade80; }
+    .diff-badge.worse  { background: #2a0000; color: #f87171; }
+
+    .footer { text-align: center; font-size: 0.7rem; color: #334155; margin-top: 32px; }
+
+    @media (max-width: 700px) {
+      .stage.compare { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>&#127968; Калькулятор квартири</h1>
+    <p>Розрахунок щомісячних виплат та залишку бюджету</p>
+  </div>
+  <div class="topbar-right">
+    <div class="rates-strip" id="rates-strip">
+      <div class="rate-chip loading">Завантаження курсів...</div>
+    </div>
+    <button class="btn-compare" id="btn-compare" onclick="toggleCompare()">&#9878; Порівняти</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+
+  <!-- ══ ВАРІАНТ А ══ -->
+  <div id="slot-a">
+  <div class="card">
+    <span class="card-label">Варіант А</span>
+
+    <div class="currency-bar">
+      <button id="a-btn-UAH" class="active" onclick="setCurrency('a','UAH')">&#8372; UAH</button>
+      <button id="a-btn-USD"               onclick="setCurrency('a','USD')">$ USD</button>
+      <button id="a-btn-EUR"               onclick="setCurrency('a','EUR')">&#8364; EUR</button>
+    </div>
+
+    <div class="section-title">Вартість нерухомості</div>
+    <div class="price-tabs">
+      <button id="a-tab-total" class="price-tab active" onclick="setPriceMode('a','total')">Загальна ціна</button>
+      <button id="a-tab-sqm"   class="price-tab"        onclick="setPriceMode('a','sqm')">Ціна за м&#178;</button>
+    </div>
+
+    <div id="a-mode-total">
+      <div class="field">
+        <label>Ціна квартири</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="a-sym-price">&#8372;</span>
+          <input type="number" id="a-price" placeholder="0" min="0" oninput="onPriceInput('a')" />
+        </div>
+      </div>
+    </div>
+
+    <div id="a-mode-sqm" style="display:none">
+      <div class="dp-row">
+        <div class="field">
+          <label>Ціна за м&#178;</label>
+          <div class="input-wrap">
+            <span class="input-prefix" id="a-sym-sqm">&#8372;</span>
+            <input type="number" id="a-price-sqm" placeholder="0" min="0" oninput="calcFromSqm('a')" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Площа</label>
+          <div class="input-wrap">
+            <input type="number" id="a-area" placeholder="0" min="0" step="0.1" class="no-prefix has-suffix" oninput="calcFromSqm('a')" />
+            <span class="input-suffix">м&#178;</span>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Ціна квартири (розраховано)</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="a-sym-price-calc">&#8372;</span>
+          <input type="number" id="a-price-display" placeholder="&#8212;" readonly style="opacity:.6;cursor:default" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Перший внесок</div>
+    <div class="dp-row">
+      <div class="field">
+        <label>Сума</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="a-sym-dp">&#8372;</span>
+          <input type="number" id="a-dp-amount" placeholder="0" min="0" oninput="dpFromAmount('a')" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Відсоток</label>
+        <div class="input-wrap">
+          <input type="number" id="a-dp-pct" placeholder="0" min="0" max="100" class="no-prefix has-suffix" oninput="dpFromPct('a')" />
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Кредитування</div>
+    <div class="field">
+      <label>Кількість місяців</label>
+      <div class="input-wrap">
+        <input type="number" id="a-months" placeholder="120" min="1" value="120" class="no-prefix has-suffix" oninput="calc('a')" />
+        <span class="input-suffix">міс</span>
+      </div>
+    </div>
+    <div class="interest-toggle">
+      <label class="toggle-label">
+        <div class="toggle-switch">
+          <input type="checkbox" id="a-interest-enabled" onchange="toggleInterest('a')" />
+          <span class="slider"></span>
+        </div>
+        <span>Врахувати річний відсоток (іпотека)</span>
+      </label>
+      <div class="field" id="a-interest-field" style="display:none;margin-top:10px;margin-bottom:0">
+        <label>Річна ставка</label>
+        <div class="input-wrap">
+          <input type="number" id="a-interest-rate" placeholder="10" min="0" max="100" step="0.1" value="10" class="no-prefix has-suffix" oninput="calc('a')" />
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-title">Ваш дохід</div>
+    <div class="field">
+      <label>Щомісячний дохід</label>
+      <div class="input-wrap">
+        <span class="input-prefix" id="a-sym-income">&#8372;</span>
+        <input type="number" id="a-income" placeholder="0" min="0" oninput="calc('a')" />
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-title">Результат</div>
+    <div class="results">
+      <div class="result-card">
+        <div class="result-label">Сума кредиту</div>
+        <div class="result-value" id="a-res-loan">&#8212;</div>
+        <div class="result-sub"  id="a-res-loan-sub"></div>
+      </div>
+      <div class="result-card accent">
+        <div class="result-label">Виплата / місяць</div>
+        <div class="result-value" id="a-res-monthly">&#8212;</div>
+        <div class="result-sub"  id="a-res-monthly-sub"></div>
+      </div>
+      <div class="result-card" id="a-res-remain-card">
+        <div class="result-label">Залишок</div>
+        <div class="result-value" id="a-res-remain">&#8212;</div>
+        <div class="result-sub"  id="a-res-remain-sub">після виплат</div>
+      </div>
+      <div class="result-card">
+        <div class="result-label">% від доходу</div>
+        <div class="result-value" id="a-res-pct-income">&#8212;</div>
+        <div class="result-sub">займає виплата</div>
+      </div>
+      <div class="result-card full" id="a-res-overpay-card" style="display:none">
+        <div class="result-label">Переплата за відсотками</div>
+        <div class="result-value" id="a-res-overpay">&#8212;</div>
+        <div class="result-sub"  id="a-res-overpay-sub"></div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /slot-a -->
+
+  <!-- ══ ВАРІАНТ Б ══ -->
+  <div id="slot-b" style="display:none">
+  <div class="card">
+    <span class="card-label card-label-b">Варіант Б</span>
+
+    <div class="currency-bar">
+      <button id="b-btn-UAH" class="active" onclick="setCurrency('b','UAH')">&#8372; UAH</button>
+      <button id="b-btn-USD"               onclick="setCurrency('b','USD')">$ USD</button>
+      <button id="b-btn-EUR"               onclick="setCurrency('b','EUR')">&#8364; EUR</button>
+    </div>
+
+    <div class="section-title">Вартість нерухомості</div>
+    <div class="price-tabs">
+      <button id="b-tab-total" class="price-tab active" onclick="setPriceMode('b','total')">Загальна ціна</button>
+      <button id="b-tab-sqm"   class="price-tab"        onclick="setPriceMode('b','sqm')">Ціна за м&#178;</button>
+    </div>
+
+    <div id="b-mode-total">
+      <div class="field">
+        <label>Ціна квартири</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="b-sym-price">&#8372;</span>
+          <input type="number" id="b-price" placeholder="0" min="0" oninput="onPriceInput('b')" />
+        </div>
+      </div>
+    </div>
+
+    <div id="b-mode-sqm" style="display:none">
+      <div class="dp-row">
+        <div class="field">
+          <label>Ціна за м&#178;</label>
+          <div class="input-wrap">
+            <span class="input-prefix" id="b-sym-sqm">&#8372;</span>
+            <input type="number" id="b-price-sqm" placeholder="0" min="0" oninput="calcFromSqm('b')" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Площа</label>
+          <div class="input-wrap">
+            <input type="number" id="b-area" placeholder="0" min="0" step="0.1" class="no-prefix has-suffix" oninput="calcFromSqm('b')" />
+            <span class="input-suffix">м&#178;</span>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Ціна квартири (розраховано)</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="b-sym-price-calc">&#8372;</span>
+          <input type="number" id="b-price-display" placeholder="&#8212;" readonly style="opacity:.6;cursor:default" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Перший внесок</div>
+    <div class="dp-row">
+      <div class="field">
+        <label>Сума</label>
+        <div class="input-wrap">
+          <span class="input-prefix" id="b-sym-dp">&#8372;</span>
+          <input type="number" id="b-dp-amount" placeholder="0" min="0" oninput="dpFromAmount('b')" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Відсоток</label>
+        <div class="input-wrap">
+          <input type="number" id="b-dp-pct" placeholder="0" min="0" max="100" class="no-prefix has-suffix" oninput="dpFromPct('b')" />
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Кредитування</div>
+    <div class="field">
+      <label>Кількість місяців</label>
+      <div class="input-wrap">
+        <input type="number" id="b-months" placeholder="120" min="1" value="120" class="no-prefix has-suffix" oninput="calc('b')" />
+        <span class="input-suffix">міс</span>
+      </div>
+    </div>
+    <div class="interest-toggle">
+      <label class="toggle-label">
+        <div class="toggle-switch">
+          <input type="checkbox" id="b-interest-enabled" onchange="toggleInterest('b')" />
+          <span class="slider"></span>
+        </div>
+        <span>Врахувати річний відсоток (іпотека)</span>
+      </label>
+      <div class="field" id="b-interest-field" style="display:none;margin-top:10px;margin-bottom:0">
+        <label>Річна ставка</label>
+        <div class="input-wrap">
+          <input type="number" id="b-interest-rate" placeholder="10" min="0" max="100" step="0.1" value="10" class="no-prefix has-suffix" oninput="calc('b')" />
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-title">Ваш дохід</div>
+    <div class="field">
+      <label>Щомісячний дохід</label>
+      <div class="input-wrap">
+        <span class="input-prefix" id="b-sym-income">&#8372;</span>
+        <input type="number" id="b-income" placeholder="0" min="0" oninput="calc('b')" />
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-title">Результат</div>
+    <div class="results">
+      <div class="result-card">
+        <div class="result-label">Сума кредиту</div>
+        <div class="result-value" id="b-res-loan">&#8212;</div>
+        <div class="result-sub"  id="b-res-loan-sub"></div>
+      </div>
+      <div class="result-card accent">
+        <div class="result-label">Виплата / місяць</div>
+        <div class="result-value" id="b-res-monthly">&#8212;</div>
+        <div class="result-sub"  id="b-res-monthly-sub"></div>
+      </div>
+      <div class="result-card" id="b-res-remain-card">
+        <div class="result-label">Залишок</div>
+        <div class="result-value" id="b-res-remain">&#8212;</div>
+        <div class="result-sub"  id="b-res-remain-sub">після виплат</div>
+      </div>
+      <div class="result-card">
+        <div class="result-label">% від доходу</div>
+        <div class="result-value" id="b-res-pct-income">&#8212;</div>
+        <div class="result-sub">займає виплата</div>
+      </div>
+      <div class="result-card full" id="b-res-overpay-card" style="display:none">
+        <div class="result-label">Переплата за відсотками</div>
+        <div class="result-value" id="b-res-overpay">&#8212;</div>
+        <div class="result-sub"  id="b-res-overpay-sub"></div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /slot-b -->
+
+</div><!-- /stage -->
+
+<div class="footer">Курс валют: Національний банк України (НБУ) · Оновлюється при завантаженні</div>
+
+<script>
+var rates = { UAH: 1, USD: null, EUR: null };
+var SYMBOLS = { UAH: '\u20B4', USD: '$', EUR: '\u20AC' };
+var compareMode = false;
+var state = {
+  a: { currency: 'UAH', priceMode: 'total' },
+  b: { currency: 'UAH', priceMode: 'total' }
+};
+
+/* ── Compare ── */
+function toggleCompare() {
+  compareMode = !compareMode;
+  var slotB = document.getElementById('slot-b');
+  var stage = document.getElementById('stage');
+  var btn   = document.getElementById('btn-compare');
+  if (compareMode) {
+    slotB.style.display = '';
+    stage.className = 'stage compare';
+    btn.className = 'btn-compare active';
+    btn.textContent = '\u2715 Закрити порівняння';
+  } else {
+    slotB.style.display = 'none';
+    stage.className = 'stage';
+    btn.className = 'btn-compare';
+    btn.textContent = '\u2696 Порівняти';
+    var oldBadges = document.querySelectorAll('.diff-badge');
+    for (var i = 0; i < oldBadges.length; i++) oldBadges[i].remove();
+  }
+}
+
+/* ── Fetch rates ── */
+function fetchRates() {
+  var strip = document.getElementById('rates-strip');
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json', true);
+  xhr.onload = function() {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      try {
+        var data = JSON.parse(xhr.responseText);
+        var usd = null, eur = null;
+        for (var i = 0; i < data.length; i++) {
+          if (data[i].cc === 'USD') usd = data[i];
+          if (data[i].cc === 'EUR') eur = data[i];
+        }
+        if (!usd || !eur) throw new Error('no data');
+        rates.USD = usd.rate;
+        rates.EUR = eur.rate;
+        var eurUsd = (eur.rate / usd.rate).toFixed(4);
+        strip.innerHTML =
+          '<div class="rate-chip">\uD83C\uDDFA\uD83C\uDDF8 1 USD = <span>' + usd.rate.toFixed(2) + ' \u20B4</span></div>' +
+          '<div class="rate-chip">\uD83C\uDDEA\uD83C\uDDFA 1 EUR = <span>' + eur.rate.toFixed(2) + ' \u20B4</span></div>' +
+          '<div class="rate-chip">1 EUR = <span>' + eurUsd + ' $</span></div>' +
+          '<div class="rate-chip" style="color:#334155">\u041D\u0411\u0423 \xB7 ' + usd.exchangedate + '</div>';
+      } catch(e) {
+        strip.innerHTML = '<div class="rate-chip loading">Курс недоступний</div>';
+      }
+    } else {
+      strip.innerHTML = '<div class="rate-chip loading">Курс недоступний</div>';
+    }
+  };
+  xhr.onerror = function() {
+    strip.innerHTML = '<div class="rate-chip loading">Курс недоступний</div>';
+  };
+  xhr.send();
+}
+
+/* ── Currency ── */
+function setCurrency(inst, cur) {
+  if (state[inst].currency === cur) return;
+  var ids = [inst+'-price', inst+'-dp-amount', inst+'-income', inst+'-price-sqm'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (!el || el.readOnly) continue;
+    var v = parseFloat(el.value);
+    if (!isNaN(v) && v > 0) el.value = convertAmount(v, state[inst].currency, cur).toFixed(2);
+  }
+  state[inst].currency = cur;
+  var symIds = [inst+'-sym-price', inst+'-sym-dp', inst+'-sym-income', inst+'-sym-sqm', inst+'-sym-price-calc'];
+  for (var j = 0; j < symIds.length; j++) {
+    var s = document.getElementById(symIds[j]);
+    if (s) s.textContent = SYMBOLS[cur];
+  }
+  var cs = ['UAH','USD','EUR'];
+  for (var k = 0; k < cs.length; k++) {
+    var b = document.getElementById(inst+'-btn-'+cs[k]);
+    if (b) b.className = (cs[k] === cur) ? 'active' : '';
+  }
+  if (state[inst].priceMode === 'sqm') calcFromSqm(inst); else calc(inst);
+}
+
+function convertAmount(value, from, to) {
+  if (from === to) return value;
+  var fUAH = (from === 'UAH') ? 1 : rates[from];
+  var tUAH = (to   === 'UAH') ? 1 : rates[to];
+  if (!fUAH || !tUAH) return value;
+  return value * fUAH / tUAH;
+}
+
+/* ── Price mode ── */
+function setPriceMode(inst, mode) {
+  state[inst].priceMode = mode;
+  document.getElementById(inst+'-mode-total').style.display = (mode === 'total') ? '' : 'none';
+  document.getElementById(inst+'-mode-sqm').style.display   = (mode === 'sqm')   ? '' : 'none';
+  document.getElementById(inst+'-tab-total').className = 'price-tab' + (mode === 'total' ? ' active' : '');
+  document.getElementById(inst+'-tab-sqm'  ).className = 'price-tab' + (mode === 'sqm'   ? ' active' : '');
+  if (mode === 'sqm') calcFromSqm(inst); else calc(inst);
+}
+
+function calcFromSqm(inst) {
+  var sqmPrice = parseFloat(document.getElementById(inst+'-price-sqm').value) || 0;
+  var area     = parseFloat(document.getElementById(inst+'-area').value)       || 0;
+  var total    = sqmPrice * area;
+  document.getElementById(inst+'-price').value         = total > 0 ? total.toFixed(2) : '';
+  document.getElementById(inst+'-price-display').value = total > 0 ? total.toFixed(2) : '';
+  var sym = SYMBOLS[state[inst].currency];
+  document.getElementById(inst+'-sym-sqm').textContent        = sym;
+  document.getElementById(inst+'-sym-price-calc').textContent = sym;
+  var dpAmt = parseFloat(document.getElementById(inst+'-dp-amount').value);
+  if (!isNaN(dpAmt) && dpAmt > 0 && total > 0)
+    document.getElementById(inst+'-dp-pct').value = ((dpAmt / total) * 100).toFixed(2);
+  calc(inst);
+}
+
+/* ── Down payment ── */
+function onPriceInput(inst) {
+  var dpAmt = parseFloat(document.getElementById(inst+'-dp-amount').value);
+  if (!isNaN(dpAmt) && dpAmt > 0) dpFromAmount(inst);
+  calc(inst);
+}
+function dpFromAmount(inst) {
+  var price = parseFloat(document.getElementById(inst+'-price').value)     || 0;
+  var dp    = parseFloat(document.getElementById(inst+'-dp-amount').value) || 0;
+  var pctEl = document.getElementById(inst+'-dp-pct');
+  pctEl.value = price > 0 ? ((dp / price) * 100).toFixed(2) : '';
+  calc(inst);
+}
+function dpFromPct(inst) {
+  var price = parseFloat(document.getElementById(inst+'-price').value)   || 0;
+  var pct   = parseFloat(document.getElementById(inst+'-dp-pct').value)  || 0;
+  var amtEl = document.getElementById(inst+'-dp-amount');
+  amtEl.value = price > 0 ? (price * pct / 100).toFixed(2) : '';
+  calc(inst);
+}
+
+/* ── Interest ── */
+function toggleInterest(inst) {
+  var on = document.getElementById(inst+'-interest-enabled').checked;
+  document.getElementById(inst+'-interest-field').style.display   = on ? 'block' : 'none';
+  document.getElementById(inst+'-res-overpay-card').style.display = on ? ''      : 'none';
+  calc(inst);
+}
+
+/* ── Format ── */
+function fmt(n) {
+  if (isNaN(n) || n === null) return '\u2014';
+  return n.toLocaleString('uk-UA', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+/* ── Calc data ── */
+function calcData(inst) {
+  var sym        = SYMBOLS[state[inst].currency];
+  var price      = parseFloat(document.getElementById(inst+'-price').value)         || 0;
+  var dp         = parseFloat(document.getElementById(inst+'-dp-amount').value)     || 0;
+  var months     = parseInt(document.getElementById(inst+'-months').value)          || 0;
+  var income     = parseFloat(document.getElementById(inst+'-income').value)        || 0;
+  var useInterest = document.getElementById(inst+'-interest-enabled').checked;
+  var annualRate  = parseFloat(document.getElementById(inst+'-interest-rate').value) || 0;
+  var loan = Math.max(price - dp, 0);
+  var monthly = 0, totalPaid = 0;
+  if (months > 0 && loan > 0) {
+    if (useInterest && annualRate > 0) {
+      var r = annualRate / 100 / 12;
+      monthly = loan * r / (1 - Math.pow(1 + r, -months));
+    } else {
+      monthly = loan / months;
+    }
+    totalPaid = monthly * months;
+  }
+  return {
+    sym: sym, price: price, dp: dp, loan: loan,
+    monthly: monthly, totalPaid: totalPaid, income: income,
+    overpay: totalPaid > 0 ? totalPaid - loan : 0,
+    remain: income - monthly,
+    useInterest: useInterest
+  };
+}
+
+/* ── Calc ── */
+function calc(inst) {
+  var d = calcData(inst);
+
+  document.getElementById(inst+'-res-loan').textContent     = d.price > 0 ? d.sym + ' ' + fmt(d.loan) : '\u2014';
+  document.getElementById(inst+'-res-loan-sub').textContent = (d.price > 0 && d.dp > 0) ? '\u0432\u043d\u0435\u0441\u043e\u043a ' + fmt(d.dp) + ' ' + d.sym : '';
+
+  document.getElementById(inst+'-res-monthly').textContent = d.monthly > 0 ? d.sym + ' ' + fmt(d.monthly) : '\u2014';
+  var monthlySub = '';
+  if (d.monthly > 0 && rates.USD && rates.EUR) {
+    var cur = state[inst].currency;
+    if (cur === 'UAH')
+      monthlySub = '\u2248 $' + fmt(d.monthly / rates.USD) + '  /  \u20AC' + fmt(d.monthly / rates.EUR);
+    else if (cur === 'USD')
+      monthlySub = '\u2248 \u20B4' + fmt(d.monthly * rates.USD) + '  /  \u20AC' + fmt(d.monthly * rates.USD / rates.EUR);
+    else
+      monthlySub = '\u2248 \u20B4' + fmt(d.monthly * rates.EUR) + '  /  $' + fmt(d.monthly * rates.EUR / rates.USD);
+  }
+  document.getElementById(inst+'-res-monthly-sub').textContent = monthlySub;
+
+  var rc = document.getElementById(inst+'-res-remain-card');
+  rc.className = 'result-card';
+  if (d.income > 0 && d.monthly > 0)
+    rc.className += d.remain >= 0 ? ' positive' : ' negative';
+  document.getElementById(inst+'-res-remain').textContent     = d.income > 0 ? d.sym + ' ' + fmt(d.remain) : '\u2014';
+  document.getElementById(inst+'-res-remain-sub').textContent = (d.income > 0 && d.monthly > 0)
+    ? (d.remain >= 0 ? '\u2705 \u043f\u0456\u0441\u043b\u044f \u0432\u0438\u043f\u043b\u0430\u0442' : '\u274C \u043d\u0435 \u0432\u0438\u0441\u0442\u0430\u0447\u0430\u0454')
+    : '\u043f\u0456\u0441\u043b\u044f \u0432\u0438\u043f\u043b\u0430\u0442';
+
+  var pct = (d.income > 0 && d.monthly > 0) ? (d.monthly / d.income * 100) : null;
+  document.getElementById(inst+'-res-pct-income').textContent = pct !== null ? pct.toFixed(1) + '%' : '\u2014';
+
+  if (d.useInterest && d.overpay > 0) {
+    var op = ((d.overpay / d.loan) * 100).toFixed(1);
+    document.getElementById(inst+'-res-overpay').textContent     = d.sym + ' ' + fmt(d.overpay);
+    document.getElementById(inst+'-res-overpay-sub').textContent =
+      '\u0421\u0443\u043c\u0430 \u0437 \u0432\u0456\u0434\u0441\u043e\u0442\u043a\u0430\u043c\u0438: ' + d.sym + ' ' + fmt(d.totalPaid) + ' \xB7 \u043f\u0435\u0440\u0435\u043f\u043b\u0430\u0442\u0430 ' + op + '%';
+  } else {
+    document.getElementById(inst+'-res-overpay').textContent     = '\u2014';
+    document.getElementById(inst+'-res-overpay-sub').textContent = '';
+  }
+
+  if (compareMode) updateDiff();
+}
+
+/* ── Diff badges ── */
+function updateDiff() {
+  var dA = calcData('a');
+  var dB = calcData('b');
+  addDiff('a-res-monthly', dA.monthly, dB.monthly, true);
+  addDiff('b-res-monthly', dB.monthly, dA.monthly, true);
+  addDiff('a-res-remain',  dA.remain,  dB.remain,  false);
+  addDiff('b-res-remain',  dB.remain,  dA.remain,  false);
+  if (dA.useInterest || dB.useInterest) {
+    addDiff('a-res-overpay', dA.overpay > 0 ? dA.overpay : null, dB.overpay > 0 ? dB.overpay : null, true);
+    addDiff('b-res-overpay', dB.overpay > 0 ? dB.overpay : null, dA.overpay > 0 ? dA.overpay : null, true);
+  }
+}
+
+function addDiff(elId, val, other, lowerBetter) {
+  var el = document.getElementById(elId);
+  if (!el) return;
+  var existing = el.nextSibling;
+  if (existing && existing.className && existing.className.indexOf('diff-badge') !== -1) existing.remove();
+  if (val == null || other == null || val === 0 || other === 0) return;
+  var diff = Math.abs(val - other);
+  if (diff < 0.01) return;
+  var isBetter = lowerBetter ? val < other : val > other;
+  var span = document.createElement('span');
+  span.className = 'diff-badge ' + (isBetter ? 'better' : 'worse');
+  span.textContent = (isBetter ? '\u25BC ' : '\u25B2 ') + fmt(diff);
+  el.insertAdjacentElement('afterend', span);
+}
+
+/* ── Init ── */
+fetchRates();
+</script>
+</body>
+</html>
